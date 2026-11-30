@@ -155,4 +155,65 @@ class CKEditorExtensionTest extends TestCase
         }
         $this->assertFalse($found, 'Framework configuration should NOT include asset_mapper settings when metadata is missing');
     }
+
+    /**
+     * Symfony 8.2+: FrameworkBundle no longer ships Resources/config/asset_mapper.php,
+     * the AssetMapper configuration is provided by the standalone AssetMapperBundle.
+     */
+    public function testPrependWithAssetMapperBundle(): void
+    {
+        $extension = new CKEditorExtension();
+        $container = new ContainerBuilder();
+
+        $container->setParameter('kernel.bundles_metadata', [
+            'FrameworkBundle' => [
+                'path' => __DIR__ . '/Fixtures/NonExistentFrameworkBundle', // No asset_mapper.php here
+                'namespace' => 'Symfony\Bundle\FrameworkBundle',
+            ],
+            'AssetMapperBundle' => [
+                'path' => __DIR__ . '/Fixtures/NonExistentAssetMapperBundle',
+                'namespace' => 'Symfony\Component\AssetMapper',
+            ],
+        ]);
+
+        $extension->prepend($container);
+
+        $paths = [];
+
+        foreach ($container->getExtensionConfig('framework') as $config) {
+            $paths += $config['asset_mapper']['paths'] ?? [];
+        }
+
+        $this->assertContains(
+            '@mati365/ckeditor5-symfony',
+            $paths,
+            'Asset mapper path should be registered when AssetMapperBundle is installed (Symfony 8.2+)',
+        );
+    }
+
+    public function testPrependWithoutAssetMapperBundleAndConfigFile(): void
+    {
+        $extension = new CKEditorExtension();
+        $container = new ContainerBuilder();
+
+        $container->setParameter('kernel.bundles_metadata', [
+            'FrameworkBundle' => [
+                'path' => __DIR__ . '/Fixtures/NonExistentFrameworkBundle', // No asset_mapper.php here
+                'namespace' => 'Symfony\Bundle\FrameworkBundle',
+            ],
+        ]);
+
+        $extension->prepend($container);
+
+        $assetMapperConfigs = array_filter(
+            $container->getExtensionConfig('framework'),
+            static fn(array $config): bool => isset($config['asset_mapper']),
+        );
+
+        $this->assertSame(
+            [],
+            $assetMapperConfigs,
+            'Asset mapper should NOT be configured without AssetMapperBundle and asset_mapper.php',
+        );
+    }
 }

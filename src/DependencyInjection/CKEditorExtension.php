@@ -79,13 +79,18 @@ final class CKEditorExtension extends Extension implements PrependExtensionInter
             return false;
         }
 
-        // check that FrameworkBundle 6.3 or higher is installed.
         $bundlesMetadata = $container->getParameter('kernel.bundles_metadata');
 
         if (!is_array($bundlesMetadata) || !isset($bundlesMetadata['FrameworkBundle']) || !is_array($bundlesMetadata['FrameworkBundle'])) {
             return false;
         }
 
+        // Symfony 8.2+: the AssetMapper configuration lives in the standalone AssetMapperBundle.
+        if (isset($bundlesMetadata['AssetMapperBundle'])) {
+            return true;
+        }
+
+        // Symfony < 8.2: FrameworkBundle 6.3+ provided the AssetMapper configuration.
         return is_file((string) $bundlesMetadata['FrameworkBundle']['path'] . '/Resources/config/asset_mapper.php');
     }
 }
